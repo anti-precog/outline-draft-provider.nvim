@@ -2,8 +2,8 @@ local M = {
 	name = "draft",
 }
 
-local CONTEXT = 2
-local SUB_CONTEXT = 13
+local SECTION = 2
+local CONTEXT = 13
 
 function M.supports_buffer(bufnr, config)
 	local ft = vim.bo[bufnr].filetype
@@ -41,11 +41,11 @@ function M.request_symbols(on_symbols, opts)
 		local start_row = node:range()
 		local text = vim.treesitter.get_node_text(node, bufnr)
 
-		if capture_name == "context" then
+		if capture_name == "section" then
 			table.insert(items, {
 				row = start_row,
 				symbol = {
-					kind = CONTEXT,
+					kind = SECTION,
 					name = text,
 					selectionRange = {
 						start = { character = 0, line = start_row },
@@ -58,11 +58,11 @@ function M.request_symbols(on_symbols, opts)
 					children = {},
 				},
 			})
-		elseif capture_name == "sub_context" then
+		elseif capture_name == "context" then
 			table.insert(items, {
 				row = start_row,
 				symbol = {
-					kind = SUB_CONTEXT,
+					kind = CONTEXT,
 					name = text,
 					selectionRange = {
 						start = { character = 0, line = start_row },
@@ -85,10 +85,10 @@ function M.request_symbols(on_symbols, opts)
 	local current_ctx = nil
 
 	for _, item in ipairs(items) do
-		if item.symbol.kind == CONTEXT then
+		if item.symbol.kind == SECTION then
 			current_ctx = item.symbol
 			table.insert(symbols, current_ctx)
-		elseif item.symbol.kind == SUB_CONTEXT and current_ctx then
+		elseif item.symbol.kind == CONTEXT and current_ctx then
 			table.insert(current_ctx.children, item.symbol)
 		else
 			table.insert(symbols, item.symbol)
