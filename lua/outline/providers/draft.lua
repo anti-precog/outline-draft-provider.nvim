@@ -148,9 +148,7 @@ function M.request_symbols(on_symbols, opts)
 			local kind = parent and kind_for_depth(parent.depth) or CONTEXT
 			add_to_current(make_symbol(kind, item.text, item.row, false))
 		elseif item.type == "end_context" then
-			local closed = table.remove(stack)
-			local kind = closed and kind_for_depth(closed.depth) or CONTEXT
-			add_to_current(make_symbol(kind, item.text, item.row, false))
+			table.remove(stack)
 		end
 	end
 
