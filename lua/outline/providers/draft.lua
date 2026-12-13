@@ -30,6 +30,8 @@ local function make_symbol(kind, text, start_row, with_children)
 	return sym
 end
 
+local section_depths = {}
+
 local function colorize_outline_buf(bufnr)
 	if not bufnr or not vim.api.nvim_buf_is_valid(bufnr) then
 		return
@@ -38,16 +40,18 @@ local function colorize_outline_buf(bufnr)
 
 	local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
 	for row, line in ipairs(lines) do
-		local prefix = line:match("^[ │├└─╴]*") or ""
-		local indent = vim.fn.strdisplaywidth(prefix)
-		local depth = math.min(math.max(math.floor(indent / 2) + 1, 1), 6)
-		local text_start = line:find("[%w>%+<]")
-		if text_start then
-			vim.api.nvim_buf_set_extmark(bufnr, ns, row - 1, text_start - 1, {
-				end_col = #line,
-				hl_group = "@markup.heading." .. depth,
-				priority = 200,
-			})
+		for name, depth in pairs(section_depths) do
+			if name ~= "" then
+				local s, e = line:find(name, 1, true)
+				if s then
+					vim.api.nvim_buf_set_extmark(bufnr, ns, row - 1, s - 1, {
+						end_col = e,
+						hl_group = "@markup.heading." .. depth,
+						priority = 200,
+					})
+					break
+				end
+			end
 		end
 	end
 end
@@ -125,6 +129,7 @@ function M.request_symbols(on_symbols, opts)
 		return a.row < b.row
 	end)
 
+	section_depths = {}
 	local symbols = {}
 	local stack = {}
 
@@ -139,14 +144,13 @@ function M.request_symbols(on_symbols, opts)
 
 	for _, item in ipairs(items) do
 		if item.type == "section" then
-			local depth = #stack + 1
+			local depth = math.min(#stack + 1, 6)
+			section_depths[item.text] = depth
 			local sym = make_symbol(kind_for_depth(depth), item.text, item.row, true)
 			add_to_current(sym)
 			table.insert(stack, { sym = sym, depth = depth })
 		elseif item.type == "context" then
-			local parent = stack[#stack]
-			local kind = parent and kind_for_depth(parent.depth) or CONTEXT
-			add_to_current(make_symbol(kind, item.text, item.row, false))
+			add_to_current(make_symbol(CONTEXT, item.text, item.row, false))
 		elseif item.type == "end_context" then
 			table.remove(stack)
 		end
