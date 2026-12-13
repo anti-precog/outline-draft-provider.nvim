@@ -44,6 +44,7 @@ function M.request_symbols(on_symbols, opts)
 		if capture_name == "section" then
 			table.insert(items, {
 				row = start_row,
+				type = "section",
 				symbol = {
 					kind = SECTION,
 					name = text,
@@ -58,9 +59,10 @@ function M.request_symbols(on_symbols, opts)
 					children = {},
 				},
 			})
-		elseif capture_name == "context" then
+		elseif capture_name == "context" or capture_name == "end_context" then
 			table.insert(items, {
 				row = start_row,
+				type = capture_name,
 				symbol = {
 					kind = CONTEXT,
 					name = text,
@@ -82,16 +84,27 @@ function M.request_symbols(on_symbols, opts)
 	end)
 
 	local symbols = {}
-	local current_ctx = nil
+	local stack = {}
+
+	local function add_to_current(sym)
+		local parent = stack[#stack]
+		if parent then
+			parent.children = parent.children or {}
+			table.insert(parent.children, sym)
+		else
+			table.insert(symbols, sym)
+		end
+	end
 
 	for _, item in ipairs(items) do
-		if item.symbol.kind == SECTION then
-			current_ctx = item.symbol
-			table.insert(symbols, current_ctx)
-		elseif item.symbol.kind == CONTEXT and current_ctx then
-			table.insert(current_ctx.children, item.symbol)
-		else
-			table.insert(symbols, item.symbol)
+		if item.type == "section" then
+			add_to_current(item.symbol)
+			table.insert(stack, item.symbol)
+		elseif item.type == "context" then
+			add_to_current(item.symbol)
+		elseif item.type == "end_context" then
+			add_to_current(item.symbol)
+			table.remove(stack)
 		end
 	end
 
